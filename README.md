@@ -31,8 +31,7 @@ it, the server logs a warning on Vercel and creating a gift fails.
 | --- | --- |
 | `FIREBASE_PROJECT_ID` | `project_id` in the service account key |
 | `FIREBASE_CLIENT_EMAIL` | `client_email` in the service account key |
-| `FIREBASE_PRIVATE_KEY` | `private_key` in the service account key, in quotes, keeping the `
-` |
+| `FIREBASE_PRIVATE_KEY` | `private_key` in the service account key, in quotes, keeping the `\n` |
 
 Setup, once:
 
@@ -45,8 +44,7 @@ Setup, once:
    values. `.env.local` is git-ignored.
 4. On Vercel, add the same three variables under Project Settings >
    Environment Variables, then redeploy. The private key can be pasted with
-   its `
-` sequences or with real line breaks; both work.
+   its `\n` sequences or with real line breaks; both work.
 
 Only the server touches Firestore, through the Admin SDK (`lib/firestore-store.ts`,
 marked `server-only`), and the Admin SDK ignores security rules. So the rules
