@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { Brand } from "@/components/Brand";
+import { DeletableGift } from "@/components/christmas/DeletableGift";
 import { Countdown } from "@/components/Countdown";
 import { EmptyState } from "@/components/EmptyState";
-import { IconCheck, IconClock, IconExternal, IconLock, IconPlus } from "@/components/icons";
+import { IconCheck, IconClock, IconExternal, IconLock, IconPlus, IconTree } from "@/components/icons";
 import { LocalTime } from "@/components/LocalTime";
 import { RefreshLink } from "@/components/RefreshLink";
 import { ShareRow } from "@/components/ShareRow";
 import { m } from "@/lib/messages";
 import { keysMatch } from "@/lib/secret";
-import { getGift, isTakenDown, type Gift } from "@/lib/store";
+import { getGift, getPhotos, isTakenDown, type Gift } from "@/lib/store";
 
 type Props = PageProps<"/m/[id]">;
 type Status = "opened" | "scheduled" | "waiting";
@@ -134,11 +135,21 @@ function Tracker({ steps }: { steps: Step[] }) {
   );
 }
 
-function Destination({ gift }: { gift: Gift }) {
-  const host = hostOf(gift.url);
+/** In place of a destination, for a gift that is only a message. */
+function OccasionSummary() {
+  return (
+    <div className="xmas-tile flex items-center gap-3 rounded-control border p-3.5">
+      <IconTree className="size-6 shrink-0 text-accent" />
+      <span className="text-[14px] font-medium text-fg">{m.manage.christmasMessage}</span>
+    </div>
+  );
+}
+
+function Destination({ gift, url }: { gift: Gift; url: string }) {
+  const host = hostOf(url);
   return (
     <a
-      href={gift.url}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       className="group block overflow-hidden rounded-control border border-line bg-canvas transition-colors hover:border-line-strong"
@@ -183,6 +194,22 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** The sender's photos. Only rendered after the manage key has been checked. */
+async function Photos({ id }: { id: string }) {
+  const photos = await getPhotos(id);
+  return (
+    <ul className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
+      {photos.map((photo, i) => (
+        <li key={i} className="overflow-hidden rounded-control border border-line bg-canvas">
+          {/* eslint-disable-next-line @next/next/no-img-element -- private photo, sent inside the page */}
+          <img src={`data:image/jpeg;base64,${photo.data.toString("base64")}`} alt={m.christmas.photoAlt(i + 1)} className="aspect-square w-full object-cover" />
+          {photo.text && <p className="whitespace-pre-wrap p-2.5 text-[14px] leading-snug text-fg [overflow-wrap:anywhere]">{photo.text}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /* --------------------------------------------------------------- Dashboard */
 
 function Dashboard({ gift, manageHref }: { gift: Gift; manageHref: string }) {
@@ -205,7 +232,7 @@ function Dashboard({ gift, manageHref }: { gift: Gift; manageHref: string }) {
           <p className="text-[13px] text-fg-muted">
             {m.manage.eyebrow} <span aria-hidden="true">·</span> <span className="font-mono text-[12px]">{gift.id}</span>
           </p>
-          <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-fg sm:text-[44px]">
+          <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-fg sm:text-[44px] [overflow-wrap:anywhere]">
             {m.manage.title(gift.receiverName)}
           </h1>
           <p className="text-[15px] text-fg-muted">{m.manage.byline(gift.senderName)}</p>
@@ -245,11 +272,24 @@ function Dashboard({ gift, manageHref }: { gift: Gift; manageHref: string }) {
         <div className="flex min-w-0 flex-col gap-5">
           {gift.note && (
             <Card i={3}>
-              <CardTitle id="note">{m.manage.note}</CardTitle>
+              <CardTitle id="note">{gift.occasion ? m.manage.yourMessage : m.manage.note}</CardTitle>
               <blockquote aria-labelledby="note" className="relative border-l border-line-strong pl-5 text-fg">
-                <p className="whitespace-pre-wrap font-serif text-[19px] leading-snug">{gift.note}</p>
-                <footer className="mt-3 text-[14px] text-fg-muted">{gift.senderName}</footer>
+                {gift.opening && <p className="mb-3 font-serif text-[19px] leading-snug [overflow-wrap:anywhere]">{gift.opening}</p>}
+                <p className="whitespace-pre-wrap font-serif text-[19px] leading-snug [overflow-wrap:anywhere]">{gift.note}</p>
+                <footer className="mt-3 text-[14px] text-fg-muted [overflow-wrap:anywhere]">
+                  {gift.signOff && <span className="block">{gift.signOff}</span>}
+                  {gift.senderName}
+                </footer>
               </blockquote>
+            </Card>
+          )}
+
+          {gift.photoCount > 0 && (
+            <Card i={4}>
+              <CardTitle id="photos">{m.manage.photos}</CardTitle>
+              <Suspense fallback={<p className="text-[14px] text-fg-muted">{m.manage.photosLoading}</p>}>
+                <Photos id={gift.id} />
+              </Suspense>
             </Card>
           )}
 
@@ -259,6 +299,7 @@ function Dashboard({ gift, manageHref }: { gift: Gift; manageHref: string }) {
               <Property label={m.manage.wrap}>
                 {m.manage.wraps[gift.wrapStyle]}
               </Property>
+              {gift.song && <Property label={m.manage.song}>{m.christmas.songs[gift.song]}</Property>}
               <Property label={m.manage.unlock}>
                 {gift.unlockAt ? <LocalTime iso={gift.unlockAt} /> : m.manage.unlockNone}
               </Property>
@@ -276,8 +317,8 @@ function Dashboard({ gift, manageHref }: { gift: Gift; manageHref: string }) {
         </div>
 
         <Card i={3} className="self-start">
-          <CardTitle id="destination">{m.manage.destination}</CardTitle>
-          <Destination gift={gift} />
+          <CardTitle id="destination">{gift.url ? m.manage.destination : m.manage.occasion}</CardTitle>
+          {gift.url ? <Destination gift={gift} url={gift.url} /> : <OccasionSummary />}
         </Card>
       </div>
     </div>
@@ -302,7 +343,13 @@ async function Manage({ params, searchParams }: Props) {
     );
   }
 
-  return <Dashboard gift={gift} manageHref={`/m/${gift.id}?key=${encodeURIComponent(key)}`} />;
+  const dashboard = <Dashboard gift={gift} manageHref={`/m/${gift.id}?key=${encodeURIComponent(key)}`} />;
+  if (!gift.occasion) return dashboard;
+  return (
+    <DeletableGift id={gift.id} manageKey={key}>
+      {dashboard}
+    </DeletableGift>
+  );
 }
 
 /* -------------------------------------------------------------------- Page */

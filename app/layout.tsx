@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Instrument_Sans, Instrument_Serif } from "next/font/google";
+import { Caveat, Geist_Mono, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import { m } from "@/lib/messages";
 import { tokens } from "@/lib/tokens";
 import "./globals.css";
@@ -11,6 +11,7 @@ const serif = Instrument_Serif({
   weight: "400",
   style: ["normal", "italic"],
 });
+const hand = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: "500", preload: false });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false });
 
 export const metadata: Metadata = {
@@ -28,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable} ${hand.variable}`}>
       <body className="min-h-dvh overflow-x-clip">{children}</body>
     </html>
   );

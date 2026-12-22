@@ -7,8 +7,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { FieldValue, initializeFirestore, type DocumentData, type Firestore } from "firebase-admin/firestore";
+import { withDefaults } from "@/lib/gift-defaults";
 import type { Gift, GiftStore } from "@/lib/store";
-import { normalizeWrap } from "@/lib/wraps";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{6,32}$/;
 /** gRPC status code Firestore returns when a document id is already taken. */
@@ -58,20 +58,29 @@ export function firestore(): Firestore {
 const gifts = () => firestore().collection("gifts");
 const reports = () => firestore().collection("reports");
 
-/** Older gifts may hold a retired wrap name; map it to a current one. */
-function toGift(data: DocumentData): Gift {
-  const gift = data as Gift;
-  return { ...gift, wrapStyle: normalizeWrap(gift.wrapStyle) };
-}
+/** One document per photo, "0" to "4", because a single document is limited to 1 MiB. */
+const photosOf = (id: string) => gifts().doc(id).collection("photos");
+
+const toGift = (data: DocumentData): Gift => withDefaults(data as Gift);
 
 export const firestoreStore: GiftStore = {
-  async createGift(input) {
+  async createGift(input, photos) {
     // Ids are random, so a clash is very unlikely; `create` refuses to overwrite, and we retry.
     for (let attempt = 0; attempt < 5; attempt++) {
       const id = randomBytes(8).toString("base64url");
-      const gift: Gift = { ...input, id, createdAt: new Date().toISOString(), openedAt: null };
+      const gift: Gift = {
+        ...input,
+        id,
+        createdAt: new Date().toISOString(),
+        openedAt: null,
+        photoCount: photos.length,
+      };
+      // One batch: the gift and every photo are saved together, or none of them are.
+      const batch = firestore().batch();
+      batch.create(gifts().doc(id), gift);
+      photos.forEach((photo, i) => batch.create(photosOf(id).doc(String(i)), { data: photo.data, text: photo.text }));
       try {
-        await gifts().doc(id).create(gift);
+        await batch.commit();
         return gift;
       } catch (error) {
         if ((error as { code?: number }).code === ALREADY_EXISTS) continue;
@@ -86,6 +95,24 @@ export const firestoreStore: GiftStore = {
     const snapshot = await gifts().doc(id).get();
     const data = snapshot.data();
     return data ? toGift(data) : null;
+  },
+
+  async getPhotos(id) {
+    if (!ID_PATTERN.test(id)) return [];
+    const snapshot = await photosOf(id).get();
+    return snapshot.docs
+      .sort((a, b) => Number(a.id) - Number(b.id))
+      .map((doc) => ({ data: Buffer.from(doc.get("data")), text: String(doc.get("text") ?? "") }));
+  },
+
+  async deleteGift(id) {
+    if (!ID_PATTERN.test(id)) return;
+    // Deleting a document leaves its subcollection behind, so the photos go in the same batch.
+    const photos = await photosOf(id).listDocuments();
+    const batch = firestore().batch();
+    for (const photo of photos) batch.delete(photo);
+    batch.delete(gifts().doc(id));
+    await batch.commit();
   },
 
   async markOpened(id) {

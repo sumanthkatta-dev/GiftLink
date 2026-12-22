@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ChristmasGift } from "@/components/christmas/ChristmasGift";
+import { Scene } from "@/components/christmas/Scene";
 import { EmptyState } from "@/components/EmptyState";
 import { GiftExperience } from "@/components/GiftExperience";
 import { IconGift } from "@/components/icons";
@@ -13,7 +15,11 @@ type Props = PageProps<"/g/[id]">;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const gift = await getGift(id);
-  const title = gift ? m.meta.giftTitle(gift.senderName) : m.meta.giftFallbackTitle;
+  const title = !gift
+    ? m.meta.giftFallbackTitle
+    : gift.occasion === "christmas"
+      ? m.meta.christmasTitle(gift.senderName)
+      : m.meta.giftTitle(gift.senderName);
   const description = m.meta.giftDescription;
   return {
     title,
@@ -42,7 +48,7 @@ async function Gift({ params }: Pick<Props, "params">) {
   }
 
   if (isTakenDown(gift)) {
-    return (
+    const notice = (
       <main className="flex min-h-dvh items-center justify-center px-5 py-16">
         <EmptyState
           icon={<IconGift className="size-6" />}
@@ -51,6 +57,26 @@ async function Gift({ params }: Pick<Props, "params">) {
           action={{ href: "/create", label: m.gift.notFoundCta }}
         />
       </main>
+    );
+    return gift.occasion ? <Scene>{notice}</Scene> : notice;
+  }
+
+  const now = Date.now();
+  const lockedAtRender = gift.unlockAt ? Date.parse(gift.unlockAt) > now : false;
+
+  // The song is needed early, to mix it before the tap. The words and photos come with the reveal.
+  if (gift.occasion) {
+    return (
+      <ChristmasGift
+        id={gift.id}
+        senderName={gift.senderName}
+        receiverName={gift.receiverName}
+        song={gift.song ?? "jingle"}
+        unlockAt={gift.unlockAt}
+        secretQuestion={gift.secretQuestion}
+        lockedAtRender={lockedAtRender}
+        serverNow={now}
+      />
     );
   }
 
@@ -64,8 +90,8 @@ async function Gift({ params }: Pick<Props, "params">) {
       wrapStyle={gift.wrapStyle}
       unlockAt={gift.unlockAt}
       secretQuestion={gift.secretQuestion}
-      lockedAtRender={gift.unlockAt ? Date.parse(gift.unlockAt) > Date.now() : false}
-      serverNow={Date.now()}
+      lockedAtRender={lockedAtRender}
+      serverNow={now}
     />
   );
 }

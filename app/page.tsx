@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/Brand";
+import { XmasCard } from "@/components/christmas/Card";
 import { LandingDemo } from "@/components/LandingDemo";
 import { m } from "@/lib/messages";
 
@@ -20,15 +21,30 @@ export default function LandingPage() {
           <p className="arrive max-w-[26rem] text-[18px] leading-relaxed text-fg-muted" style={{ ["--d" as string]: "90ms" }}>
             {m.landing.sub}
           </p>
-          <Link
-            href="/create"
-            className="arrive ui-button ui-button-primary mt-2 w-full max-w-xs text-[16px] sm:w-auto sm:px-8"
-            style={{ ["--d" as string]: "180ms" }}
-          >
-            {m.landing.cta}
-          </Link>
+          <div className="arrive mt-2 flex w-full max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center lg:justify-start" style={{ ["--d" as string]: "180ms" }}>
+            <Link href="/create" className="ui-button ui-button-primary text-[16px] sm:px-8">
+              {m.landing.cta}
+            </Link>
+            <Link href="/demo/christmas" className="ui-button ui-button-secondary text-[16px] sm:px-6">
+              {m.landing.watchSample}
+            </Link>
+          </div>
         </div>
       </main>
+
+      <section aria-labelledby="christmas" className="mx-auto w-full max-w-[1040px] px-5 pb-12 sm:px-6">
+        <div className="xm-panel flex flex-col items-center gap-7 rounded-card px-6 py-10 text-center sm:flex-row sm:justify-center sm:gap-14 sm:text-left">
+          <Link href="/demo/christmas" aria-label={m.landing.christmasLink} className="w-[190px] shrink-0">
+            <XmasCard receiverName={m.christmas.previewName} senderName={m.demo.sender} />
+          </Link>
+          <div className="flex max-w-[22rem] flex-col gap-3">
+            <h2 id="christmas" className="font-serif text-[32px] leading-tight">
+              {m.landing.christmasHeading}
+            </h2>
+            <p className="xm-panel-soft text-[16px] leading-relaxed">{m.landing.christmasBody}</p>
+          </div>
+        </div>
+      </section>
 
       <section className="mx-auto w-full max-w-[1040px] px-5 pb-16 sm:px-6">
         <ol className="grid gap-8 border-t border-line pt-10 sm:grid-cols-3">

@@ -7,10 +7,13 @@
  */
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { normalizeWrap, type WrapStyle } from "@/lib/wraps";
+import type { WrapStyle } from "@/lib/wraps";
 import { firestoreConfigured, firestoreStore } from "@/lib/firestore-store";
+import { withDefaults } from "@/lib/gift-defaults";
+import type { Occasion } from "@/lib/occasions";
+import type { SongId } from "@/lib/songs";
 import type { ReportReason } from "@/lib/reports";
 
 export type { WrapStyle };
@@ -19,7 +22,10 @@ export interface Gift {
   id: string;
   /** Secret that unlocks the sender's manage page. */
   manageKey: string;
-  url: string;
+  /** null only for occasion gifts, which are a message on its own. */
+  url: string | null;
+  /** null for an ordinary link gift, and on gifts saved before occasions existed. */
+  occasion: Occasion | null;
   receiverName: string;
   senderName: string;
   note: string;
@@ -35,11 +41,24 @@ export interface Gift {
   createdAt: string;
   /** ISO 8601 in UTC, or null until the receiver reaches the reveal. */
   openedAt: string | null;
+  /** The opening line and sign-off of a Christmas card. null when there is none. */
+  opening: string | null;
+  signOff: string | null;
+  /** The song a Christmas card opens with. null on link gifts. */
+  song: SongId | null;
+  /** How many photos are stored beside the gift. They are read separately. */
+  photoCount: number;
   /** How many different visitors reported the gift. Missing on older gifts, meaning 0. */
   reportCount?: number;
 }
 
-export type NewGift = Omit<Gift, "id" | "createdAt" | "openedAt" | "reportCount">;
+export type NewGift = Omit<Gift, "id" | "createdAt" | "openedAt" | "reportCount" | "photoCount">;
+
+export interface Photo {
+  /** JPEG bytes. */
+  data: Buffer;
+  text: string;
+}
 
 /** Gifts with this many reports stop opening. */
 export const TAKEDOWN_REPORTS = 3;
@@ -60,7 +79,12 @@ export interface Report {
 export type ReportOutcome = "added" | "duplicate" | "not_found";
 
 export interface GiftStore {
-  createGift(input: NewGift): Promise<Gift>;
+  /** Saves the gift and its photos together: a gift never exists with photos missing. */
+  createGift(input: NewGift, photos: Photo[]): Promise<Gift>;
+  /** In the order the sender chose. */
+  getPhotos(id: string): Promise<Photo[]>;
+  /** Removes the gift and all its photos. */
+  deleteGift(id: string): Promise<void>;
   getGift(id: string): Promise<Gift | null>;
   /** Sets openedAt the first time it is called. Later calls change nothing. */
   markOpened(id: string): Promise<Gift | null>;
@@ -75,13 +99,10 @@ export interface GiftStore {
 const DATA_FILE = path.join(process.cwd(), "data", "gifts.json");
 const REPORTS_FILE = path.join(process.cwd(), "data", "reports.json");
 const ID_PATTERN = /^[A-Za-z0-9_-]{6,32}$/;
+/** data/photos/<gift id>/<index>.jpg, with the texts in texts.json beside them. */
+const PHOTOS_DIR = path.join(process.cwd(), "data", "photos");
 
 type GiftMap = Record<string, Gift>;
-
-/** Older gifts may hold a retired wrap name. Reads map it to a current one; the file is not rewritten. */
-function withCurrentWrap(gift: Gift): Gift {
-  return { ...gift, wrapStyle: normalizeWrap(gift.wrapStyle) };
-}
 
 async function readAll(): Promise<GiftMap> {
   try {
@@ -94,7 +115,9 @@ async function readAll(): Promise<GiftMap> {
 
 async function writeAll(gifts: GiftMap): Promise<void> {
   await mkdir(path.dirname(DATA_FILE), { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(gifts, null, 2), "utf8");
+  // Written beside the real file and swapped in, so a crash can't leave half a file.
+  await writeFile(`${DATA_FILE}.tmp`, JSON.stringify(gifts, null, 2), "utf8");
+  await rename(`${DATA_FILE}.tmp`, DATA_FILE);
 }
 
 async function readReports(): Promise<Report[]> {
@@ -115,7 +138,7 @@ function exclusive<T>(task: () => Promise<T>): Promise<T> {
 }
 
 const fileStore: GiftStore = {
-  createGift(input) {
+  createGift(input, photos) {
     return exclusive(async () => {
       const gifts = await readAll();
       let id = randomBytes(8).toString("base64url");
@@ -125,9 +148,22 @@ const fileStore: GiftStore = {
         id,
         createdAt: new Date().toISOString(),
         openedAt: null,
+        photoCount: photos.length,
       };
       gifts[id] = gift;
-      await writeAll(gifts);
+      const folder = path.join(PHOTOS_DIR, id);
+      try {
+        // Photos first, the gift last: it becomes visible only once they are all there.
+        if (photos.length) {
+          await mkdir(folder, { recursive: true });
+          await Promise.all(photos.map((photo, i) => writeFile(path.join(folder, `${i}.jpg`), photo.data)));
+          await writeFile(path.join(folder, "texts.json"), JSON.stringify(photos.map((photo) => photo.text)), "utf8");
+        }
+        await writeAll(gifts);
+      } catch (error) {
+        await rm(folder, { recursive: true, force: true });
+        throw error;
+      }
       return gift;
     });
   },
@@ -136,7 +172,32 @@ const fileStore: GiftStore = {
     if (!ID_PATTERN.test(id)) return null;
     await queue;
     const gifts = await readAll();
-    return Object.hasOwn(gifts, id) ? withCurrentWrap(gifts[id]) : null;
+    return Object.hasOwn(gifts, id) ? withDefaults(gifts[id]) : null;
+  },
+
+  async getPhotos(id) {
+    if (!ID_PATTERN.test(id)) return [];
+    await queue;
+    const folder = path.join(PHOTOS_DIR, id);
+    let texts: string[];
+    try {
+      texts = JSON.parse(await readFile(path.join(folder, "texts.json"), "utf8")) as string[];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+    return Promise.all(texts.map(async (text, i) => ({ data: await readFile(path.join(folder, `${i}.jpg`)), text })));
+  },
+
+  deleteGift(id) {
+    return exclusive(async () => {
+      if (!ID_PATTERN.test(id)) return;
+      const gifts = await readAll();
+      if (!Object.hasOwn(gifts, id)) return;
+      delete gifts[id];
+      await writeAll(gifts);
+      await rm(path.join(PHOTOS_DIR, id), { recursive: true, force: true });
+    });
   },
 
   markOpened(id) {
@@ -149,7 +210,7 @@ const fileStore: GiftStore = {
         gift.openedAt = new Date().toISOString();
         await writeAll(gifts);
       }
-      return withCurrentWrap(gift);
+      return withDefaults(gift);
     });
   },
 
@@ -187,6 +248,8 @@ if (!firestoreConfigured() && process.env.VERCEL) {
 const store: GiftStore = firestoreConfigured() ? firestoreStore : fileStore;
 
 export const createGift = store.createGift;
+export const getPhotos = store.getPhotos;
+export const deleteGift = store.deleteGift;
 export const getGift = store.getGift;
 export const markOpened = store.markOpened;
 export const addReport = store.addReport;

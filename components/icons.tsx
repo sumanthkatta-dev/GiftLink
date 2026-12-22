@@ -92,6 +92,37 @@ export const IconSoundOff = (p: IconProps) => (
   </Icon>
 );
 
+export const IconLink = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 14a4 4 0 0 0 6 .4l2.5-2.5a4 4 0 0 0-5.7-5.7L11.6 7.4" />
+    <path d="M14 10a4 4 0 0 0-6-.4l-2.5 2.5a4 4 0 0 0 5.7 5.7l1.2-1.2" />
+  </Icon>
+);
+
+export const IconTree = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3.5 7.5 10h2.2L6 16h12l-3.7-6h2.2L12 3.5ZM12 16v4.5" />
+  </Icon>
+);
+
+export const IconCake = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 20.5v-7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7M3 20.5h18M4.5 15.5c2.5 2 5 2 7.5 0 2.5 2 5 2 7.5 0M12 11.5V8M12 4v1" />
+  </Icon>
+);
+
+export const IconSparkles = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 4.5c.6 4 2.5 5.9 6.5 6.5-4 .6-5.9 2.5-6.5 6.5-.6-4-2.5-5.9-6.5-6.5 4-.6 5.9-2.5 6.5-6.5ZM18 16v4M16 18h4" />
+  </Icon>
+);
+
+export const IconHeart = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 19.5S4 14.8 4 9.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 8 1.8c0 5.6-8 10.3-8 10.3Z" />
+  </Icon>
+);
+
 export const IconCompass = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="8.5" />

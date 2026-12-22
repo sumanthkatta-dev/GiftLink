@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { IconClock } from "@/components/icons";
 import { m } from "@/lib/messages";
 
-type Choice = "none" | "tonight" | "tomorrow" | "pick";
+type Choice = "none" | "christmas" | "tonight" | "tomorrow" | "pick";
 
 const CHOICES: Choice[] = ["none", "tonight", "tomorrow", "pick"];
 const MIDNIGHT = "00:00";
@@ -44,6 +44,15 @@ function describe(value: string): string {
   const day = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(date);
   const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
   return m.create.unlock.summary(day, time);
+}
+
+const neverChanges = () => () => {};
+const noDate = () => null;
+
+/** 25 December 00:00 this year on the viewer's clock, as a timestamp, or null once it has passed. */
+function upcomingChristmas(): number | null {
+  const time = new Date(new Date().getFullYear(), 11, 25).getTime();
+  return time > Date.now() ? time : null;
 }
 
 /* ---------------------------------------------------------- Calendar */
@@ -196,10 +205,13 @@ function Calendar({ selected, onSelect }: { selected: Date; onSelect: (date: Dat
  * did ("" for no wait), so the form and the server validation are unchanged.
  */
 export function UnlockPicker({
+  christmas = false,
   onChange,
   error,
   errorId,
 }: {
+  /** Adds Christmas as the first quick choice after "No wait", until it has passed. */
+  christmas?: boolean;
   onChange: (value: string) => void;
   error?: string;
   errorId: string;
@@ -211,6 +223,9 @@ export function UnlockPicker({
   const [value, setValue] = useState("");
   const [date, setDate] = useState<Date | null>(null);
   const [time, setTime] = useState(MIDNIGHT);
+  // Read in the browser only: the server's value is null, so server and client HTML match.
+  const christmasTime = useSyncExternalStore(neverChanges, christmas ? upcomingChristmas : noDate, noDate);
+  const choices: Choice[] = christmasTime ? ["none", "christmas", ...CHOICES.slice(1)] : CHOICES;
 
   function emit(next: string) {
     setValue(next);
@@ -221,6 +236,7 @@ export function UnlockPicker({
     setChoice(next);
     const today = startOfDay(new Date());
     if (next === "none") emit("");
+    if (next === "christmas" && christmasTime) emit(toLocalValue(new Date(christmasTime), MIDNIGHT));
     // The midnight that ends today.
     if (next === "tonight") emit(toLocalValue(addDays(today, 1), MIDNIGHT));
     // The midnight that ends tomorrow.
@@ -234,6 +250,7 @@ export function UnlockPicker({
 
   const label = {
     none: m.create.unlock.none,
+    christmas: m.create.unlock.christmas,
     tonight: m.create.unlock.tonight,
     tomorrow: m.create.unlock.tomorrow,
     pick: m.create.unlock.pick,
@@ -249,7 +266,7 @@ export function UnlockPicker({
       </legend>
 
       <div className="flex flex-wrap gap-2">
-        {CHOICES.map((option) => (
+        {choices.map((option) => (
           <label
             key={option}
             className="inline-flex min-h-11 cursor-pointer select-none items-center rounded-full border border-line bg-canvas px-4 text-[14px] text-fg transition-[border-color,background-color,transform] duration-300 ease-spring hover:border-line-strong active:scale-[0.97] has-checked:border-accent has-checked:bg-surface has-checked:font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"

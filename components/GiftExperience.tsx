@@ -6,7 +6,8 @@ import { checkAnswerAction, reportGiftAction, revealGiftAction, type RevealedGif
 import { Celebration, haptic, type CelebrationHandle } from "@/components/celebration/Celebration";
 import { scheduleChime } from "@/components/celebration/sound";
 import { EmptyState } from "@/components/EmptyState";
-import { IconGift, IconLock, IconSoundOff, IconSoundOn } from "@/components/icons";
+import { IconGift, IconLock } from "@/components/icons";
+import { SoundToggle } from "@/components/SoundToggle";
 import { formatLocal } from "@/components/LocalTime";
 import { Wrap } from "@/components/wraps/Wrap";
 import { m } from "@/lib/messages";
@@ -42,7 +43,7 @@ const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: r
 
 // ------------------------------------------------------------------ Countdown
 
-function Countdown({ unlockAt, skew, onDone }: { unlockAt: string; skew: number | null; onDone: () => void }) {
+export function Countdown({ unlockAt, skew, onDone }: { unlockAt: string; skew: number | null; onDone: () => void }) {
   const target = Date.parse(unlockAt);
   // Stays null until the browser takes over, so server and client HTML match.
   const [now, setNow] = useState<number | null>(null);
@@ -92,26 +93,10 @@ function Countdown({ unlockAt, skew, onDone }: { unlockAt: string; skew: number 
   );
 }
 
-// ------------------------------------------------------------------ Sound
-
-function SoundToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={() => onChange(!on)}
-      className="ui-button ui-button-sm ui-button-quiet fixed right-3 top-3 z-50 bg-canvas/80"
-    >
-      {on ? <IconSoundOn className="size-4" /> : <IconSoundOff className="size-4" />}
-      {on ? m.gift.soundOn : m.gift.soundOff}
-    </button>
-  );
-}
-
 // ------------------------------------------------------------------ Report
 
 /** A quiet link under the reveal. Opens a short list of reasons in place. */
-function ReportGift({ id }: { id: string }) {
+export function ReportGift({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [sent, setSent] = useState(false);
@@ -390,7 +375,7 @@ export function GiftExperience(props: GiftExperienceProps) {
     let host = "";
     if (gift) {
       try {
-        host = new URL(gift.url).hostname.replace(/^www\./, "");
+        host = new URL(gift.url ?? "").hostname.replace(/^www\./, "");
       } catch {
         // Stored URLs are validated on creation, so this should not happen.
       }
@@ -444,7 +429,7 @@ export function GiftExperience(props: GiftExperienceProps) {
             </div>
 
             <a
-              href={gift.url}
+              href={gift.url ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="arrive ui-button ui-button-primary w-full"

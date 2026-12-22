@@ -1,21 +1,17 @@
 "use client";
 
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
-import {
-  createGiftAction,
-  type CreateErrors,
-  type CreateField,
-  type CreateGiftInput,
-} from "@/app/actions";
-import { CopyLink } from "@/components/CopyLink";
-import { IconCheck, IconLock } from "@/components/icons";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { Created, delay, Field, SubmitButton, useGiftForm, type FormValues } from "@/components/create/shared";
+import { IconCheck } from "@/components/icons";
 import { UnlockPicker } from "@/components/UnlockPicker";
 import { Wrap } from "@/components/wraps/Wrap";
 import { LIMITS } from "@/lib/limits";
 import { m } from "@/lib/messages";
 import { DEFAULT_WRAP, normalizeWrap, WRAP_STYLES } from "@/lib/wraps";
 
-const EMPTY: CreateGiftInput = {
+const EMPTY: FormValues = {
+  occasion: "",
   url: "",
   receiverName: "",
   senderName: "",
@@ -25,44 +21,6 @@ const EMPTY: CreateGiftInput = {
   secretQuestion: "",
   secretAnswer: "",
 };
-
-const delay = (ms: number) => ({ ["--d" as string]: `${ms}ms` });
-
-function Field({
-  name,
-  label,
-  optional,
-  hint,
-  error,
-  children,
-}: {
-  name: CreateField;
-  label: string;
-  optional?: boolean;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={name} className="text-[14px] font-medium text-fg">
-        {label}
-        {optional && <span className="ms-2 font-normal text-fg-muted">{m.create.optional}</span>}
-      </label>
-      {children}
-      {hint && !error && (
-        <p id={`${name}-hint`} className="text-[13px] text-fg-muted">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${name}-error`} role="alert" className="text-[13px] font-medium text-danger">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 function Group({ id, title, hint, children, i }: { id: string; title: string; hint?: string; children: ReactNode; i: number }) {
   return (
@@ -78,12 +36,9 @@ function Group({ id, title, hint, children, i }: { id: string; title: string; hi
   );
 }
 
+/** The form for a link gift. Christmas has its own, in christmas/ChristmasForm.tsx. */
 export function CreateForm() {
-  // `unlockAt` holds a local "YYYY-MM-DDTHH:mm" value from UnlockPicker; it becomes UTC on submit.
-  const [values, setValues] = useState<CreateGiftInput>(EMPTY);
-  const [errors, setErrors] = useState<CreateErrors>({});
-  const [result, setResult] = useState<{ id: string; key: string } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const { values, set, errors, errorFor, result, pending, hydrated, keepTyped, submit, reset } = useGiftForm(EMPTY);
   const [writingNote, setWritingNote] = useState(false);
   const [showInside, setShowInside] = useState(false);
 
@@ -92,16 +47,7 @@ export function CreateForm() {
   const receiver = values.receiverName.trim() || m.create.previewReceiver;
   const sender = values.senderName.trim() || m.create.previewSender;
 
-  function set(field: keyof CreateGiftInput, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
-  }
-
-  function errorFor(field: CreateField): string | undefined {
-    const key = errors[field];
-    return key ? m.errors[key] : undefined;
-  }
-
-  function inputProps(field: keyof CreateGiftInput) {
+  function inputProps(field: "url" | "receiverName" | "senderName" | "note" | "secretQuestion" | "secretAnswer") {
     return {
       id: field,
       name: field,
@@ -110,36 +56,6 @@ export function CreateForm() {
       "aria-invalid": errors[field] ? true : undefined,
       "aria-describedby": errors[field] ? `${field}-error` : `${field}-hint`,
     };
-  }
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-
-    // The picker gives local wall-clock time. Convert to UTC before it leaves the browser.
-    let unlockAt = "";
-    if (values.unlockAt) {
-      const local = new Date(values.unlockAt);
-      if (Number.isNaN(local.getTime())) {
-        setErrors({ unlockAt: "dateInvalid" });
-        return;
-      }
-      unlockAt = local.toISOString();
-    }
-
-    startTransition(async () => {
-      try {
-        const response = await createGiftAction({ ...values, unlockAt });
-        if (response.ok) {
-          setErrors({});
-          setResult({ id: response.id, key: response.key });
-          window.scrollTo({ top: 0 });
-        } else {
-          setErrors(response.errors);
-        }
-      } catch {
-        setErrors({ form: "generic" });
-      }
-    });
   }
 
   const preview = (size: "preview" | "small", open: boolean) => (
@@ -157,56 +73,32 @@ export function CreateForm() {
   );
 
   if (result) {
-    const managePath = `/m/${result.id}?key=${result.key}`;
     return (
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14">
-        <section className="flex max-w-xl flex-col gap-5">
-          <div className="arrive mb-3 flex flex-col gap-4">
-            <span className="pop-in grid size-12 place-items-center rounded-full bg-accent text-accent-ink" style={delay(120)}>
-              <IconCheck className="size-6" />
-            </span>
-            <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.03em]">{m.created.heading}</h1>
-            <p className="text-[16px] leading-relaxed text-fg-muted">{m.created.lead(values.receiverName.trim())}</p>
-          </div>
-          <div className="arrive ui-card p-5" style={delay(120)}>
-            <CopyLink label={m.created.shareLabel} hint={m.created.shareHint} path={`/g/${result.id}`} />
-          </div>
-          <div className="arrive ui-card p-5" style={delay(200)}>
-            <CopyLink
-              label={m.created.manageLabel}
-              hint={m.created.manageHint}
-              path={managePath}
-              hintIcon={<IconLock className="mt-px size-4 shrink-0" />}
-            />
-          </div>
-          <div className="arrive mt-2 flex flex-col gap-2 sm:flex-row" style={delay(280)}>
-            <a href={managePath} className="ui-button ui-button-secondary sm:flex-1">
-              {m.created.openManage}
-            </a>
-            <button
-              type="button"
-              className="ui-button ui-button-quiet sm:flex-1"
-              onClick={() => {
-                setResult(null);
-                setValues(EMPTY);
-                setShowInside(false);
-              }}
-            >
-              {m.created.another}
-            </button>
-          </div>
-        </section>
-        <aside className="arrive hidden lg:block" style={delay(160)} aria-hidden="true">
-          <div className="ui-card stage-light preview-stage grid place-items-center">{preview("preview", false)}</div>
-        </aside>
-      </div>
+      <Created
+        result={result}
+        receiverName={values.receiverName.trim()}
+        onAnother={() => {
+          reset();
+          setShowInside(false);
+        }}
+        preview={
+          <aside className="arrive hidden lg:block" style={delay(160)} aria-hidden="true">
+            <div className="ui-card stage-light preview-stage grid place-items-center">{preview("preview", false)}</div>
+          </aside>
+        }
+      />
     );
   }
 
   return (
     <div className="flex flex-col gap-8">
       <header className="arrive flex max-w-xl flex-col gap-2">
-        <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.03em]">{m.create.heading}</h1>
+        <Link href="/create" className="self-start text-[13px] text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+          {m.create.changeKind}
+        </Link>
+        <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.03em]">
+          {m.create.heading}
+        </h1>
         <p className="text-[16px] text-fg-muted">{m.create.intro}</p>
       </header>
 
@@ -230,7 +122,9 @@ export function CreateForm() {
           </div>
         </aside>
 
-        <form onSubmit={onSubmit} noValidate className="flex min-w-0 max-w-xl flex-col gap-12 lg:order-1">
+        {/* method="dialog" outside a dialog makes a native submit do nothing, so before
+            React takes over, values can't reach the URL and the page can't reload. */}
+        <form ref={keepTyped} method="dialog" onSubmit={submit} noValidate className="flex min-w-0 max-w-xl flex-col gap-12 lg:order-1">
           <Group id="g-gift" title={m.create.sectionGift} i={0}>
             <Field name="url" label={m.create.url} hint={m.create.urlHint} error={errorFor("url")}>
               <input
@@ -354,9 +248,9 @@ export function CreateForm() {
                 {m.errors[errors.form]}
               </p>
             )}
-            <button type="submit" className="ui-button ui-button-primary w-full text-[16px]" disabled={pending}>
+            <SubmitButton hydrated={hydrated} busy={pending}>
               {pending ? m.create.submitting : m.create.submit}
-            </button>
+            </SubmitButton>
           </div>
         </form>
       </div>
