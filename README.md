@@ -88,7 +88,7 @@ redirects and checks each one, stops after 5 seconds or 512 KB, and only reads
 **Rate limits** (`lib/rate-limit.ts`), counted in a Firestore `rateLimits`
 collection so they hold on Vercel:
 
-- creating gifts: 10 per hour and 30 per day per IP
+- creating gifts: 60 per hour and 150 per day per IP
 - wrong secret answers: 10 per gift per IP per hour
 - reports: 20 per hour per IP
 

@@ -341,7 +341,7 @@ const en = {
     urlUnsafe: "This link looks unsafe, so it can't be wrapped.",
     urlPrivate: "This link points to a private or local address, so it can't be wrapped.",
     urlSelf: "That's already a GiftLink. Wrap the link it points to instead.",
-    rateLimited: "You've wrapped a lot of gifts. Try again in a little while.",
+    rateLimited: "Too many gifts were made from this internet connection. Switch between Wi-Fi and mobile data, or try again in an hour.",
   },
 };
 

@@ -18,10 +18,10 @@ export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
 
 export const RULES = {
-  /** Creating gifts: 10 per hour and 30 per day, per IP. */
+  /** Creating gifts: 60 per hour and 150 per day, per IP. Many mobile users share one address. */
   create: [
-    { windowMs: HOUR, max: 10 },
-    { windowMs: DAY, max: 30 },
+    { windowMs: HOUR, max: 60 },
+    { windowMs: DAY, max: 150 },
   ],
   /** Wrong secret answers: 10 per gift, per IP, per hour. */
   answer: [{ windowMs: HOUR, max: 10 }],
