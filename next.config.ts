@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Every visitor gets the title and preview tags inside <head>, not streamed in after it:
+  // some link previewers look like ordinary browsers.
+  htmlLimitedBots: /.*/,
   experimental: {
     // Room for a Christmas gift's photos: up to five of 250 KB each.
     serverActions: { bodySizeLimit: "2mb" },
