@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { GiftExperience } from "@/components/GiftExperience";
 import { IconGift } from "@/components/icons";
 import { m } from "@/lib/messages";
+import { preview } from "@/lib/preview";
 import { getGift, isTakenDown } from "@/lib/store";
 
 type Props = PageProps<"/g/[id]">;
@@ -20,13 +21,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : gift.occasion === "christmas"
       ? m.meta.christmasTitle(gift.senderName)
       : m.meta.giftTitle(gift.senderName);
-  const description = m.meta.giftDescription;
   return {
-    title,
-    description,
+    ...preview({ title, description: m.meta.giftDescription, path: `/g/${id}`, picture: gift?.occasion ? "christmas" : "link" }),
     robots: { index: false, follow: false },
-    openGraph: { title, description, type: "website", siteName: m.brand, url: `/g/${id}` },
-    twitter: { card: "summary_large_image", title, description },
   };
 }
 

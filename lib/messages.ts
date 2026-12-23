@@ -14,7 +14,9 @@ const en = {
     giftDescription: "Tap to unwrap it.",
     christmasTitle: (sender: string) => `${sender} sent you a Christmas gift`,
     giftImageAlt: "A wrapped gift",
+    christmasImageAlt: "A sealed Christmas card",
     createTitle: "Create a gift",
+    createDescription: "Wrap a link or send a Christmas card. They open it like a gift.",
     manageTitle: "Your gift",
   },
 

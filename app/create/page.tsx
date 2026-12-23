@@ -5,8 +5,14 @@ import { ChristmasForm } from "@/components/christmas/ChristmasForm";
 import { CreateForm } from "@/components/CreateForm";
 import { OccasionPicker } from "@/components/OccasionPicker";
 import { m } from "@/lib/messages";
+import { preview } from "@/lib/preview";
 
-export const metadata: Metadata = { title: m.meta.createTitle };
+export const metadata: Metadata = preview({
+  title: m.meta.createTitle,
+  description: m.meta.createDescription,
+  path: "/create",
+  picture: "christmas",
+});
 
 type Props = PageProps<"/create">;
 

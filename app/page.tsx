@@ -1,8 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/Brand";
 import { XmasCard } from "@/components/christmas/Card";
 import { LandingDemo } from "@/components/LandingDemo";
 import { m } from "@/lib/messages";
+import { preview } from "@/lib/preview";
+
+export const metadata: Metadata = preview({
+  title: m.meta.title,
+  description: m.meta.description,
+  path: "/",
+  picture: "christmas",
+});
 
 export default function LandingPage() {
   return (
