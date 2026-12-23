@@ -184,6 +184,9 @@ export function Created({
   preview: ReactNode;
 }) {
   const managePath = `/m/${result.id}?key=${result.key}`;
+  const sharePath = `/g/${result.id}`;
+  // This only shows after a submit in the browser, so there is always a window.
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(m.created.whatsappText(window.location.origin + sharePath))}`;
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14">
       <section className="flex max-w-xl flex-col gap-5">
@@ -194,8 +197,11 @@ export function Created({
           <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.03em]">{m.created.heading}</h1>
           <p className="text-[16px] leading-relaxed text-fg-muted [overflow-wrap:anywhere]">{m.created.lead(receiverName)}</p>
         </div>
-        <div className="arrive ui-card p-5" style={delay(120)}>
-          <CopyLink label={m.created.shareLabel} hint={m.created.shareHint} path={`/g/${result.id}`} />
+        <div className="arrive ui-card flex flex-col gap-4 p-5" style={delay(120)}>
+          <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-button ui-button-primary min-h-14 w-full text-[16px]">
+            {m.created.whatsapp}
+          </a>
+          <CopyLink label={m.created.shareLabel} hint={m.created.shareHint} path={sharePath} />
         </div>
         <div className="arrive ui-card p-5" style={delay(200)}>
           <CopyLink

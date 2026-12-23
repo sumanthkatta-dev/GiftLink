@@ -91,6 +91,7 @@ const en = {
     remove: "Remove",
     photosPermission: "Only add photos you have permission to share. Anyone with the link can see them.",
     photosBusy: "Getting your photos ready…",
+    photosUploading: "Uploading photos…",
     photosUnreadable: (n: number) =>
       n === 1 ? "A file couldn't be read. Use a photo, such as JPG or PNG." : `${n} files couldn't be read. Use photos, such as JPG or PNG.`,
     photosTooMany: (max: number) => `Only ${max} photos fit, so the extra ones were left out.`,
@@ -177,6 +178,8 @@ const en = {
     openManage: "Open manage page",
     shareLabel: "Share link",
     shareHint: "Send this to the receiver.",
+    whatsapp: "Send on WhatsApp",
+    whatsappText: (link: string) => `I wrapped a gift for you. Open it here: ${link}`,
     manageLabel: "Private manage link",
     manageHint: "Keep this one. It shows whether your gift was opened, and it can't be recovered.",
     another: "Wrap another",

@@ -14,9 +14,12 @@ const serif = Instrument_Serif({
 const hand = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: "500", preload: false });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], preload: false });
 
+// Link previews need absolute URLs. Vercel's variable is a bare host name, without the scheme.
+const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  // Set NEXT_PUBLIC_SITE_URL in production so link previews get absolute URLs.
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl),
   title: m.meta.title,
   description: m.meta.description,
 };

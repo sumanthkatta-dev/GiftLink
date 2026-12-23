@@ -482,7 +482,7 @@ export function ChristmasForm({ header }: { header: ReactNode }) {
             {m.christmas.previewAs(values.receiverName.trim())}
           </button>
           <SubmitButton hydrated={hydrated} busy={pending || preparing}>
-            {pending ? m.create.submitting : m.create.submit}
+            {pending ? (photos.length > 0 ? m.christmas.photosUploading : m.create.submitting) : m.create.submit}
           </SubmitButton>
         </div>
       </form>
